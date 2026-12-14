@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark" data-theme="client">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notification Center prototype | H2 Prime</title>
+<meta name="description" content="Index of the H2 Prime notification center prototype pages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;600&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="assets/tokens/tokens.css">
+<link rel="stylesheet" href="assets/tokens/components.css">
+<link rel="stylesheet" href="assets/h2p-proto.css">
+<script src="assets/h2p-proto.js" defer></script>
+</head>
+<body data-no-controls>
+<a class="skip-link" href="#main">Skip to main content</a>
+<main id="main" class="hub">
+  <header>
+    <img src="assets/h2prime-logo.svg" alt="H2 Prime" width="170" height="37">
+    <h1>Notification Center prototype</h1>
+    <p class="hub__lead">A working HTML prototype of the notification bell, drawer and full page, built on the staging Client contract detail screen and the style guide v2 tokens. Open any page and use the bell in the header; the Prototype controls in the lower-left corner switch mode, drawer behaviour and drawer state.</p>
+  </header>
+
+  <section aria-labelledby="pages-h">
+    <h2 id="pages-h">Pages</h2>
+    <ul class="hub__pages">
+      <li><article class="card" aria-labelledby="p1"><h3 id="p1"><a href="contract-detail.html">Contract detail</a></h3>
+        <p>Staging's Details Overview for 004-014 with the bell added. The Action required alert moves to the top of the record, under the page title.</p>
+        <p><a href="contract-detail.html?drawer=open">Open with the drawer showing</a></p></article></li>
+      <li><article class="card" aria-labelledby="p2"><h3 id="p2"><a href="contract-detail-alerts.html">Contract detail, several alerts</a></h3>
+        <p>The same record with three alerts stacked in order: action required, delay, then an informational alert that can be dismissed.</p></article></li>
+      <li><article class="card" aria-labelledby="p3"><h3 id="p3"><a href="notifications.html">Notifications page</a></h3>
+        <p>The /notifications route, linked from the sidebar: full history, search, four filters, multi-select bulk actions and 30-day recovery of deleted items.</p></article></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="try-h">
+    <h2 id="try-h">Things to try in the drawer</h2>
+    <ul class="hub__notes">
+      <li><strong>Detail type 1, text only:</strong> "004-014 moved to SWA Approved" or "A delay was added to 004-014". The delay links to the delay alert on the several-alerts page.</li>
+      <li><strong>Detail type 2, text and a button:</strong> "Invoice INV-2026-1142 is ready" or "3 documents uploaded to 004-014".</li>
+      <li><strong>Detail type 3, action required:</strong> "ETA 790 job order is ready for your review" has the button and Remind me later. Its button goes to the alert on the contract page.</li>
+      <li><strong>Stale target:</strong> "004-002 moved to Closed" opens with "This contract is no longer available."</li>
+      <li><strong>Row menu:</strong> mark read or unread, the two reminder presets (action-required items only) and delete with Undo.</li>
+      <li><strong>States:</strong> Prototype controls › Drawer state switches to empty, loading, could not load and offline. Mark all as read, then the Unread tab, shows the "No unread notifications" empty state.</li>
+      <li><strong>Badge:</strong> "Simulate a new notification" adds one and announces it once. The 121-item backlog shows the 99+ cap.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <h2 id="dec-h">Decisions this prototype takes</h2>
+    <ul class="hub__notes">
+      <li><strong>Alert size:</strong> alerts are compact tiles capped at a third of the content width (a quarter is available in Prototype controls to compare), with body copy written to 64 characters or fewer. The page warns in the browser console when a body runs longer. Below about 290px of space the tiles stack full width, so zoom and phones still reflow.</li>
+      <li><strong>Alert placement:</strong> contract alerts sit at the top of the record, under the page title, as guide 3.7A.1 says. They are ordered by what the reader must do: action required first, then delays, then information. Action required and delay alerts have no close button and go when the condition ends. Informational alerts can be dismissed.</li>
+      <li><strong>Drawer modality:</strong> non-modal by default, as the UX v2 document says. Style guide Decision 15-1 recommends modal and is still open, so the controls let you switch and compare.</li>
+      <li><strong>Drawer width:</strong> 524px, the Decision 15-2 recommendation. Below 768px the drawer becomes a bottom sheet with a 56px peek.</li>
+      <li><strong>Envelope:</strong> left out of the header (Decision 15-6) until messaging exists.</li>
+      <li><strong>Sidebar link:</strong> "Notifications" sits above Account Settings with no count. The bell is the only place a count appears.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

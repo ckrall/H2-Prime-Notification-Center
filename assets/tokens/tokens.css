@@ -1,0 +1,1364 @@
+/* =============================================================================
+   tokens.css
+   H2 Prime Web Application Design System
+   Authoritative runtime token source — framework-agnostic CSS custom properties
+   Last updated: 2026-10-25 — correctness pass (v2)
+
+   ─────────────────────────────────────────────────────────────────────────────
+   WHAT CHANGED IN THIS REVISION — nine defects, each verified in a browser
+   before and after. Full reasoning sits beside each change below.
+
+   BROKEN, NOW FIXED
+     1. §3 dark mode never applied. The block was written as
+          [data-mode="dark"], @media (prefers-color-scheme: dark) { :root {…} }
+        An @media rule cannot be a member of a selector list, so the parser
+        discarded the whole block. Measured: --surface-page stayed #FBFCFD under
+        both [data-mode="dark"] and prefers-color-scheme: dark. Now two valid
+        rules (§3A, §3B).
+     2. Forty tokens were destroyed by self-reference. main.css mapped Tailwind
+        namespace names onto identical tokens.css names — `--radius-md:
+        var(--radius-md)` — which is a cycle, so the property computes to the
+        guaranteed-invalid value. Measured: --radius-md, --font-weight-light and
+        --leading-tight all resolved to empty, and a `var(--radius-md, 999px)`
+        probe fired its fallback. Every radius, shadow, font-weight, leading,
+        tracking, font-display and font-mono utility was dead. Fixed by giving
+        the raw scales canonical --h2p-* names (§1.12–§1.17) that sit outside
+        Tailwind's namespaces, with the old names kept as aliases so no existing
+        component reference breaks.
+     3. Light-mode success fills failed. --text-on-success was #FFFFFF on
+        success-500: 3.30:1. Now near-black at 6.08:1 — which also keeps the
+        uniform "solid = step 500" rule intact across every utility ramp.
+     4. Dark-mode solid fills failed. §3 moved every --feedback-*-solid to the
+        400 stops but left --text-on-* white: danger 3.95, success 2.28, info
+        3.68, help 4.23. Dark mode now carries its own --text-on-* set (§3A).
+     5. The theme layer had no dark-mode counterpart. --theme-accent-800 and
+        --theme-highlight-text are light-surface values — 2.78, 2.37 and 2.00
+        on a dark card. §4D adds dark variants per theme.
+     6. Contract phase tokens had no dark values at all, so a phase chip
+        rendered a near-white tile on a near-black page. §5B adds them. Note
+        these are provisional — Section 10 still owns the phase scheme.
+     7. Placeholder text failed in both modes: 2.83 light, 3.70 dark. Now 4.85
+        and 6.34.
+     8. Interactive control borders failed SC 1.4.11. An input is 1.01:1
+        against the page it sits on in light mode and 1.25:1 in dark, so its
+        border is the only thing identifying it as a control — and that border
+        was 1.87:1 light, 2.46:1 dark. Input, secondary-button and strong
+        borders now clear 3:1 in both modes.
+     9. Three chart series failed 3:1 on white: viz-2 at 2.22, viz-3 at 2.82,
+        viz-7 at 2.69. Retuned in §2.12.
+
+   FLAGGED, NOT CHANGED — decisions that are yours, with the measurements
+     · The categorical chart palette collapses under deuteranopia, the most
+       common colour-vision deficiency. viz-4/viz-6 differ by dE 5.4,
+       viz-2/viz-6 by 5.8, viz-2/viz-4 by 6.6 — three of eight series read as
+       one colour. A CVD-safe eight-series alternative that clears 3:1 in both
+       modes with a worst-case separation of dE 20.1 is proposed in the style
+       guide rather than swapped in here, because the palette is a visible
+       brand surface and deserves a deliberate pass.
+     · Light mode has almost no surface separation: --surface-page to
+       --surface-raised is 1.01:1, and --border-default carries the entire card
+       hierarchy at 1.42:1. Not an SC failure — a static card is not a UI
+       component — but thin for an audience that skews older and works in
+       outdoor glare.
+     · Phase chip borders in light mode run 1.33–1.80:1 against the card they
+       sit on. Input to Section 10, not settled here.
+     · --border-focus stays Brand Yellow per the locked decision, but on a light
+       canvas that is 1.58:1 and fails SC 1.4.11 on its own. §2.20 adds the
+       contrast-band recipe that makes it pass without touching the token.
+     · --ramp-gray-mid-* and --ramp-gray-dark-* remain as aliases. They are
+       dead weight, but removing them needs a sweep of the Svelte components,
+       which are not in view here. Marked for removal.
+
+   ─────────────────────────────────────────────────────────────────────────────
+   THREE-TIER HIERARCHY
+     Tier 1 · Primitives   — raw ramp values, never used in components directly
+     Tier 2 · Semantics    — role-named aliases pointing to primitives
+     Tier 3 · Components   — component-scoped overrides (components.css)
+
+   NAMING RULE (new in v2)
+     Any raw scale whose name would land inside a Tailwind v4 theme namespace
+     (--font-*, --font-weight-*, --leading-*, --tracking-*, --radius-*,
+     --shadow-*, --text-*, --color-*, --spacing-*, --z-index-*) is declared
+     here under an --h2p-* canonical name. main.css maps the Tailwind name to
+     the canonical one. Never map a Tailwind namespace name to itself.
+
+   RAMP METHODOLOGY
+     All ramps use OKLCH perceptual color space with uniform lightness intervals.
+     Steps: 25 · 50 · 100 · 200 · 300 · 400 · 500 · 600 · 700 · 800 · 900 · 950
+
+   BRAND COLORS — REVISED 2026-07-13
+     Yellow  #FFC20E  — interactive/nav accent only, never a feedback fill.
+     Brown   #984616  — identity only: headers, illustration, brand marks.
+     Mid Gray and Dark Gray are retired as separate brand anchors; both now
+     resolve to the single cool Neutral ramp (§1.3) at H≈258°.
+
+   PRIMARY ACTION COLOR DECISION (2026-07-13, unchanged)
+     --interactive-primary-* resolves to the Neutral ramp, not Brand Yellow,
+     Brown, or the per-theme accent. Brown was rejected at 13.5° from Warning
+     amber. See h2p-section-02-color-system.html §2E.
+
+   WARNING ANCHOR DECISION (2026-07-13, unchanged)
+     Warning is a single conventional amber ramp anchored at step 500, uniform
+     across all three dashboard themes.
+
+   LOAD ORDER
+     1. tokens.css      ← this file
+     2. main.css        ← framework @theme mappings (Tailwind / shadcn bridge)
+     3. components.css  ← component-scoped roles
+   ============================================================================= */
+
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   §1  PRIMITIVE LAYER
+   Never reference these directly in components. Use semantic tokens instead.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.1  BRAND — YELLOW · anchor #FFC20E at step 500 · OKLCH ~78% C0.18 H85°
+     Client dashboard accent. Interactive surfaces only.
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-yellow-25:  #FFFBEB;
+  --ramp-yellow-50:  #FFF3C4;
+  --ramp-yellow-100: #FFEA96;
+  --ramp-yellow-200: #FFE063;
+  --ramp-yellow-300: #FFD32E;
+  --ramp-yellow-400: #FFC90E;
+  --ramp-yellow-500: #FFC20E; /* ● brand anchor */
+  --ramp-yellow-600: #D9A000;
+  --ramp-yellow-700: #A87B00;
+  --ramp-yellow-800: #7A5900;
+  --ramp-yellow-900: #593F00;
+  --ramp-yellow-950: #3D2A00;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.2  BRAND — BROWN · anchor #984616 at step 500 · OKLCH ~49% C0.124 H46.5°
+     Identity only. 13.5° from Warning amber, which is why it is not the
+     interactive/CTA color.
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-brown-25:  #FFF8F3;
+  --ramp-brown-50:  #FFEFE7;
+  --ramp-brown-100: #FEE1D3;
+  --ramp-brown-200: #F5C7B2;
+  --ramp-brown-300: #E7AB8E;
+  --ramp-brown-400: #D68B66;
+  --ramp-brown-500: #984616; /* ● brand anchor · 6.52:1 on white */
+  --ramp-brown-600: #782900; /* 9.93:1 on white — AAA */
+  --ramp-brown-700: #5A1100;
+  --ramp-brown-800: #3F0000;
+  --ramp-brown-900: #280000;
+  --ramp-brown-950: #230000;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.3  NEUTRAL (cool, H≈258°) — system-locked, drives --interactive-primary-*
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-neutral-25:  #FBFCFD;
+  --ramp-neutral-50:  #F5F7F9;
+  --ramp-neutral-100: #EBEDF0;
+  --ramp-neutral-200: #D6D9DE;
+  --ramp-neutral-300: #BABEC4;
+  --ramp-neutral-400: #959AA1;
+  --ramp-neutral-500: #6D7279; /* 4.85:1 on white */
+  --ramp-neutral-600: #52575E; /* 7.28:1 on white — AAA */
+  --ramp-neutral-700: #3B3F45; /* 10.59:1 on white — AAA */
+  --ramp-neutral-800: #272A2F;
+  --ramp-neutral-900: #15171B;
+  --ramp-neutral-950: #07080B;
+
+  /* DEPRECATED — scheduled for removal once the Svelte components are swept.
+     Do not add new references; use --ramp-neutral-* or the §4 --neutral-*
+     aliases instead. Retained only so existing component code keeps resolving. */
+  --ramp-gray-mid-25:  var(--ramp-neutral-25);
+  --ramp-gray-mid-50:  var(--ramp-neutral-50);
+  --ramp-gray-mid-100: var(--ramp-neutral-100);
+  --ramp-gray-mid-200: var(--ramp-neutral-200);
+  --ramp-gray-mid-300: var(--ramp-neutral-300);
+  --ramp-gray-mid-400: var(--ramp-neutral-400);
+  --ramp-gray-mid-500: var(--ramp-neutral-500);
+  --ramp-gray-mid-600: var(--ramp-neutral-600);
+  --ramp-gray-mid-700: var(--ramp-neutral-700);
+  --ramp-gray-mid-800: var(--ramp-neutral-800);
+  --ramp-gray-mid-900: var(--ramp-neutral-900);
+  --ramp-gray-mid-950: var(--ramp-neutral-950);
+
+  --ramp-gray-dark-25:  var(--ramp-neutral-25);
+  --ramp-gray-dark-50:  var(--ramp-neutral-50);
+  --ramp-gray-dark-100: var(--ramp-neutral-100);
+  --ramp-gray-dark-200: var(--ramp-neutral-200);
+  --ramp-gray-dark-300: var(--ramp-neutral-300);
+  --ramp-gray-dark-400: var(--ramp-neutral-400);
+  --ramp-gray-dark-500: var(--ramp-neutral-500);
+  --ramp-gray-dark-600: var(--ramp-neutral-600);
+  --ramp-gray-dark-700: var(--ramp-neutral-700);
+  --ramp-gray-dark-800: var(--ramp-neutral-800);
+  --ramp-gray-dark-900: var(--ramp-neutral-900);
+  --ramp-gray-dark-950: var(--ramp-neutral-950);
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.4  UTILITY — DANGER · H≈15° · anchor step 500
+     COMMENT CORRECTED: the old note claimed "45° from Warning (step 600 anchor
+     H≈38°)". Warning reverted to a step-500 anchor at H≈55° in July, so the
+     real separation is ~40° from Warning and 13° from Phase 3 Execution.
+     Token assignments: surface=25 · border=400 · text=700 · solid=500
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-danger-25:  #FFF0ED;
+  --ramp-danger-50:  #FFE0D9;
+  --ramp-danger-100: #FFC5B8;
+  --ramp-danger-200: #FF9E8A;
+  --ramp-danger-300: #F47560;
+  --ramp-danger-400: #E04E36;
+  --ramp-danger-500: #C83520; /* ● anchor */
+  --ramp-danger-600: #A62010;
+  --ramp-danger-700: #841400;
+  --ramp-danger-800: #5E0E00;
+  --ramp-danger-900: #3E0800;
+  --ramp-danger-950: #260400;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.5  UTILITY — WARNING · H≈55–65° amber · anchor step 500, uniform across
+     all three themes. 13.5° from Brown; separation held on lightness/chroma
+     and by governance (Yellow and Brown stay out of status roles).
+     Token assignments: surface=25 · border=500 · text=700 · solid=500
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-warning-25:  #FFFBEB;
+  --ramp-warning-50:  #FEF3C7;
+  --ramp-warning-100: #FDE68A;
+  --ramp-warning-200: #FCD34D;
+  --ramp-warning-300: #FBBF24;
+  --ramp-warning-400: #F59E0B;
+  --ramp-warning-500: #D97706; /* ● anchor */
+  --ramp-warning-600: #B45309;
+  --ramp-warning-700: #92400E;
+  --ramp-warning-800: #6B2F09;
+  --ramp-warning-900: #451E04;
+  --ramp-warning-950: #2C1002;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.6  UTILITY — SUCCESS · H≈142° forest green · anchor step 500
+     COMMENT CORRECTED: the old note read "18° from Warning teal baseline".
+     Warning is amber, not teal, and the real separation is ~85°. The pairing
+     that actually needs watching is Success against Phase 2 Negotiation
+     emerald (H≈162°) — 20° apart, so always label.
+     Token assignments: surface=25 · border=400 · text=700 · solid=500
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-success-25:  #F0FDF4;
+  --ramp-success-50:  #DCFCE7;
+  --ramp-success-100: #BBF7D0;
+  --ramp-success-200: #86EFAC;
+  --ramp-success-300: #4ADE80;
+  --ramp-success-400: #22C55E;
+  --ramp-success-500: #16A34A; /* ● anchor · takes near-black text, not white */
+  --ramp-success-600: #15803D;
+  --ramp-success-700: #166534;
+  --ramp-success-800: #14532D;
+  --ramp-success-900: #052E16;
+  --ramp-success-950: #021D0D;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.7  UTILITY — INFO · H≈220° · anchor step 500
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-info-25:  #EFF6FF;
+  --ramp-info-50:  #DBEAFE;
+  --ramp-info-100: #BFDBFE;
+  --ramp-info-200: #93C5FD;
+  --ramp-info-300: #60A5FA;
+  --ramp-info-400: #3B82F6;
+  --ramp-info-500: #2563EB; /* ● anchor */
+  --ramp-info-600: #1D4ED8;
+  --ramp-info-700: #1E40AF;
+  --ramp-info-800: #1E3A8A;
+  --ramp-info-900: #172554;
+  --ramp-info-950: #0F1A3A;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.8  UTILITY — HELP · H≈280° violet · anchor step 500
+     Same hue family as the Admin accent — Help is passive, Admin is
+     interactive. They must never appear together without a role label.
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-help-25:  #F5F3FF;
+  --ramp-help-50:  #EDE9FE;
+  --ramp-help-100: #DDD6FE;
+  --ramp-help-200: #C4B5FD;
+  --ramp-help-300: #A78BFA;
+  --ramp-help-400: #8B5CF6;
+  --ramp-help-500: #7C3AED; /* ● anchor */
+  --ramp-help-600: #6D28D9;
+  --ramp-help-700: #5B21B6;
+  --ramp-help-800: #4C1D95;
+  --ramp-help-900: #2E1065;
+  --ramp-help-950: #1C0940;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.9  DASHBOARD — FILER ACCENT (Sky) · H≈200° · anchor step 500
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-sky-25:  #F0F9FF;
+  --ramp-sky-50:  #E0F2FE;
+  --ramp-sky-100: #BAE6FD;
+  --ramp-sky-200: #7DD3FC;
+  --ramp-sky-300: #38BDF8;
+  --ramp-sky-400: #0EA5E9;
+  --ramp-sky-500: #0284C7; /* ● anchor */
+  --ramp-sky-600: #0369A1;
+  --ramp-sky-700: #075985;
+  --ramp-sky-800: #0C4A6E;
+  --ramp-sky-900: #082F4A;
+  --ramp-sky-950: #041C2E;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.10  DASHBOARD — ADMIN ACCENT (Violet) · H≈280° · anchor step 500
+     ───────────────────────────────────────────────────────────────────────── */
+  --ramp-violet-25:  #F5F3FF;
+  --ramp-violet-50:  #EDE9FE;
+  --ramp-violet-100: #DDD6FE;
+  --ramp-violet-200: #C4B5FD;
+  --ramp-violet-300: #A78BFA;
+  --ramp-violet-400: #8B5CF6;
+  --ramp-violet-500: #7C3AED; /* ● anchor */
+  --ramp-violet-600: #6D28D9;
+  --ramp-violet-700: #5B21B6;
+  --ramp-violet-800: #4C1D95;
+  --ramp-violet-900: #2E1065;
+  --ramp-violet-950: #1C0940;
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.11  CONTRACT PHASES — PROVISIONAL, owned by Section 10
+     Light and dark micro-ramps. The light set is unchanged from v1; the dark
+     set is new (v1 had none, so a phase chip rendered near-white on a
+     near-black page). Phase 3 sits 13° from Danger and Phase 4 sits 12° from
+     Help — both must always carry a text label (WCAG 1.4.1).
+     ───────────────────────────────────────────────────────────────────────── */
+
+  /* Phase 1 — Initiation · Slate Blue H≈225° */
+  --ramp-phase1-surface: #EFF6FF;  --ramp-phase1-border: #93C5FD;
+  --ramp-phase1-solid:   #3B82F6;  --ramp-phase1-text:   #1D4ED8;
+  --ramp-phase1-deep:    #1E3A8A;
+  --ramp-phase1-surface-dark: #172554; --ramp-phase1-border-dark: #3B82F6;
+  --ramp-phase1-text-dark:    #93C5FD; /* 8.15:1 on its surface */
+
+  /* Phase 2 — Negotiation · Emerald H≈162° */
+  --ramp-phase2-surface: #ECFDF5;  --ramp-phase2-border: #6EE7B7;
+  --ramp-phase2-solid:   #10B981;  --ramp-phase2-text:   #065F46;
+  --ramp-phase2-deep:    #022C22;
+  --ramp-phase2-surface-dark: #022C22; --ramp-phase2-border-dark: #10B981;
+  --ramp-phase2-text-dark:    #6EE7B7; /* 9.94:1 */
+
+  /* Phase 3 — Execution · Burnt Orange H≈28° · 13° from Danger — always label */
+  --ramp-phase3-surface: #FFF7ED;  --ramp-phase3-border: #FED7AA;
+  --ramp-phase3-solid:   #F97316;  --ramp-phase3-text:   #C2410C;
+  --ramp-phase3-deep:    #7C2D12;
+  --ramp-phase3-surface-dark: #431407; --ramp-phase3-border-dark: #F97316;
+  --ramp-phase3-text-dark:    #FDBA74; /* 9.28:1 */
+
+  /* Phase 4 — Review · Fuchsia H≈292° · 12° from Help — always label */
+  --ramp-phase4-surface: #FDF4FF;  --ramp-phase4-border: #E9D5FF;
+  --ramp-phase4-solid:   #A855F7;  --ramp-phase4-text:   #7E22CE;
+  --ramp-phase4-deep:    #3B0764;
+  --ramp-phase4-surface-dark: #3B0764; --ramp-phase4-border-dark: #A855F7;
+  --ramp-phase4-text-dark:    #E9D5FF; /* 11.02:1 */
+
+  /* Phase 5 — Closed · Sky / Steel H≈200° · echoes the Filer accent */
+  --ramp-phase5-surface: #F0F9FF;  --ramp-phase5-border: #BAE6FD;
+  --ramp-phase5-solid:   #0EA5E9;  --ramp-phase5-text:   #0369A1;
+  --ramp-phase5-deep:    #0C4A6E;
+  --ramp-phase5-surface-dark: #082F4A; --ramp-phase5-border-dark: #0EA5E9;
+  --ramp-phase5-text-dark:    #BAE6FD; /* 10.44:1 */
+
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.12  TYPE SCALE — canonical
+     Base is 18px, not Tailwind's 16px: the audience skews older and the base
+     was deliberately raised. --h2p-text-md (16px) holds a step for dense
+     secondary text below the new base. Do not revert without re-reading §3D of
+     the typography page.
+     ───────────────────────────────────────────────────────────────────────── */
+  --h2p-text-xs:   0.75rem;   /* 12px */
+  --h2p-text-sm:   0.875rem;  /* 14px */
+  --h2p-text-md:   1rem;      /* 16px */
+  --h2p-text-base: 1.125rem;  /* 18px — H2 Prime base */
+  --h2p-text-lg:   1.25rem;   /* 20px */
+  --h2p-text-xl:   1.375rem;  /* 22px */
+  --h2p-text-2xl:  1.75rem;   /* 28px */
+  --h2p-text-3xl:  2.125rem;  /* 34px */
+  --h2p-text-4xl:  2.5rem;    /* 40px — Display ceiling */
+  /* NOTE: v1 carried a --text-size-5xl equal to 4xl, which generated a
+     `text-5xl` utility identical to `text-4xl`. Dropped; no role needs it. */
+
+  --h2p-text-3xl-fluid: clamp(1.625rem, 3vw + 1rem, 2.125rem); /* H1: 26→34 */
+  --h2p-text-4xl-fluid: clamp(1.75rem, 4vw + 1rem, 2.5rem);    /* Display: 28→40 */
+
+  /* Generic leading paired to the raw scale, for ad hoc utility use ONLY.
+     Semantic roles (§2.18) define their own leading per role — two roles can
+     share a size and need different leading. */
+  --h2p-text-xs-leading:   1.4;
+  --h2p-text-sm-leading:   1.45;
+  --h2p-text-md-leading:   1.5;
+  --h2p-text-base-leading: 1.6;
+  --h2p-text-lg-leading:   1.5;
+  --h2p-text-xl-leading:   1.4;
+  --h2p-text-2xl-leading:  1.3;
+  --h2p-text-3xl-leading:  1.2;
+  --h2p-text-4xl-leading:  1.15;
+
+  /* Deprecated v1 names, retained so existing references resolve */
+  --text-size-xs: var(--h2p-text-xs);     --text-size-sm: var(--h2p-text-sm);
+  --text-size-md: var(--h2p-text-md);     --text-size-base: var(--h2p-text-base);
+  --text-size-lg: var(--h2p-text-lg);     --text-size-xl: var(--h2p-text-xl);
+  --text-size-2xl: var(--h2p-text-2xl);   --text-size-3xl: var(--h2p-text-3xl);
+  --text-size-4xl: var(--h2p-text-4xl);
+  --text-size-3xl-fluid: var(--h2p-text-3xl-fluid);
+  --text-size-4xl-fluid: var(--h2p-text-4xl-fluid);
+
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.13  FONT FAMILIES — canonical
+     PRODUCTION NOTE: self-host as subsetted variable woff2 with font-display:
+     swap. Do not depend on a font CDN at request time — part of the audience
+     works on unreliable rural connectivity.
+     ───────────────────────────────────────────────────────────────────────── */
+  --h2p-font-body:    'Inter', system-ui, -apple-system, sans-serif;
+  --h2p-font-display: 'Barlow Semi Condensed', system-ui, sans-serif;
+  --h2p-font-mono:    'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  --font-body:    var(--h2p-font-body);     /* deprecated alias */
+  --font-display: var(--h2p-font-display);  /* deprecated alias */
+  --font-mono:    var(--h2p-font-mono);     /* deprecated alias */
+
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.14  FONT WEIGHTS — canonical
+     ───────────────────────────────────────────────────────────────────────── */
+  --h2p-weight-light:    300;
+  --h2p-weight-normal:   400;
+  --h2p-weight-medium:   500;
+  --h2p-weight-semibold: 600;
+  --h2p-weight-bold:     700;
+
+  --font-weight-light:    var(--h2p-weight-light);
+  --font-weight-normal:   var(--h2p-weight-normal);
+  --font-weight-medium:   var(--h2p-weight-medium);
+  --font-weight-semibold: var(--h2p-weight-semibold);
+  --font-weight-bold:     var(--h2p-weight-bold);
+
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.15  LEADING — canonical
+     Smoothed 2026-07-17: --h2p-leading-loose was Tailwind's inherited 2.0,
+     which broke the +0.125 step across the scale. Now 1.75.
+     ───────────────────────────────────────────────────────────────────────── */
+  --h2p-leading-tight:   1.25;
+  --h2p-leading-snug:    1.375;
+  --h2p-leading-normal:  1.5;
+  --h2p-leading-relaxed: 1.625;
+  --h2p-leading-loose:   1.75;
+
+  --leading-tight:   var(--h2p-leading-tight);
+  --leading-snug:    var(--h2p-leading-snug);
+  --leading-normal:  var(--h2p-leading-normal);
+  --leading-relaxed: var(--h2p-leading-relaxed);
+  --leading-loose:   var(--h2p-leading-loose);
+
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.16  TRACKING — canonical
+     FIGMA PARITY WARNING: binding a FLOAT variable to Figma's letterSpacing
+     always resolves as raw pixels regardless of the intended unit, so the
+     Figma `tracking/*` primitives must store the pixel equivalent at the role's
+     size, not the em fraction stored here. They are not interchangeable.
+     ───────────────────────────────────────────────────────────────────────── */
+  --h2p-tracking-tight:  -0.025em;
+  --h2p-tracking-normal:  0em;
+  --h2p-tracking-wide:    0.025em;
+  --h2p-tracking-wider:   0.05em;
+  --h2p-tracking-widest:  0.1em;
+
+  --tracking-tight:  var(--h2p-tracking-tight);
+  --tracking-normal: var(--h2p-tracking-normal);
+  --tracking-wide:   var(--h2p-tracking-wide);
+  --tracking-wider:  var(--h2p-tracking-wider);
+  --tracking-widest: var(--h2p-tracking-widest);
+
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §1.17  RADIUS + SPACING + Z-INDEX — canonical
+     ───────────────────────────────────────────────────────────────────────── */
+  --h2p-radius-none: 0px;   --h2p-radius-xs:  2px;   --h2p-radius-sm: 4px;
+  --h2p-radius-md:   6px;   --h2p-radius-lg:  8px;   --h2p-radius-xl: 12px;
+  --h2p-radius-2xl:  16px;  --h2p-radius-3xl: 24px;  --h2p-radius-full: 9999px;
+
+  --h2p-radius-btn:     var(--h2p-radius-md);
+  --h2p-radius-input:   var(--h2p-radius-md);
+  --h2p-radius-card:    var(--h2p-radius-lg);
+  --h2p-radius-badge:   var(--h2p-radius-full);
+  --h2p-radius-chip:    var(--h2p-radius-full);
+  --h2p-radius-dialog:  var(--h2p-radius-xl);
+  --h2p-radius-tooltip: var(--h2p-radius-sm);
+  --h2p-radius-menu:    var(--h2p-radius-lg);
+  --h2p-radius-sheet:   var(--h2p-radius-2xl); /* new — mobile bottom sheet */
+
+  --radius-none: var(--h2p-radius-none); --radius-xs: var(--h2p-radius-xs);
+  --radius-sm:   var(--h2p-radius-sm);   --radius-md: var(--h2p-radius-md);
+  --radius-lg:   var(--h2p-radius-lg);   --radius-xl: var(--h2p-radius-xl);
+  --radius-2xl:  var(--h2p-radius-2xl);  --radius-3xl: var(--h2p-radius-3xl);
+  --radius-full: var(--h2p-radius-full);
+  --radius-btn:  var(--h2p-radius-btn);  --radius-input: var(--h2p-radius-input);
+  --radius-card: var(--h2p-radius-card); --radius-badge: var(--h2p-radius-badge);
+  --radius-chip: var(--h2p-radius-chip); --radius-dialog: var(--h2p-radius-dialog);
+  --radius-tooltip: var(--h2p-radius-tooltip); --radius-menu: var(--h2p-radius-menu);
+
+  /* Spacing — 4px grid. --space-* does not collide with Tailwind's
+     --spacing-* namespace, so these keep their names. */
+  --space-0:   0px;   --space-0-5: 2px;  --space-1:  4px;   --space-1-5: 6px;
+  --space-2:   8px;   --space-2-5: 10px; --space-3:  12px;  --space-4:   16px;
+  --space-5:   20px;  --space-6:   24px; --space-8:  32px;  --space-10:  40px;
+  --space-12:  48px;  --space-16:  64px; --space-20: 80px;  --space-24:  96px;
+
+  /* Z-index — --z-* does not collide with --z-index-*. */
+  --z-base: 0;      --z-raised: 1;   --z-dropdown: 100; --z-sticky: 200;
+  --z-overlay: 300; --z-modal: 400;  --z-toast: 500;    --z-tooltip: 600;
+
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   §2  SEMANTIC LAYER — LIGHT MODE (default)
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+
+  /* §2.1  SURFACES
+     Page-to-raised separation is 1.01:1 — the hierarchy is carried entirely by
+     borders and elevation. Flagged in the header; not changed here because
+     raising it restyles every screen in the product. */
+  --surface-page:    var(--ramp-neutral-25);  /* #FBFCFD */
+  --surface-raised:  #FFFFFF;
+  --surface-sunken:  var(--ramp-neutral-50);  /* #F5F7F9 */
+  --surface-subtle:  var(--ramp-neutral-100); /* #EBEDF0 */
+  --surface-overlay: rgba(28, 27, 30, 0.60);  /* modal scrim */
+
+  /* §2.2  BORDERS
+     CHANGED: --border-strong 2.83 → 4.85:1. A border named "strong" that
+     cannot clear SC 1.4.11's 3:1 is not strong. */
+  --border-subtle:  var(--ramp-neutral-100); /* decorative rules — no SC floor */
+  --border-default: var(--ramp-neutral-200); /* 1.42:1 — see header note */
+  --border-strong:  var(--ramp-neutral-500); /* 4.85:1 on white */
+  --border-focus:   var(--ramp-yellow-500);  /* see §2.20 before using alone */
+
+  /* §2.3  TEXT
+     CHANGED: --text-placeholder 2.83 → 4.85:1. Placeholder text is text. */
+  --text-primary:      var(--ramp-neutral-900); /* 17.47:1 — AAA */
+  --text-secondary:    var(--ramp-neutral-700); /* 10.31:1 — AAA */
+  --text-tertiary:     var(--ramp-neutral-600); /* 7.09:1 — AAA */
+  --text-disabled:     var(--ramp-neutral-400); /* exempt from contrast */
+  --text-placeholder:  var(--ramp-neutral-500); /* 4.85:1 */
+  --text-link:         var(--ramp-info-600);    /* 7.1:1 — AAA */
+  --text-link-visited: var(--ramp-help-700);
+  --text-on-primary:   #FFFFFF;                 /* on the Neutral-800 CTA fill */
+  --text-on-accent:    #000000;
+  --text-on-danger:    #FFFFFF;                 /* 5.27:1 on danger-500 */
+  --text-on-success:   var(--ramp-neutral-950); /* CHANGED — white was 3.30:1 */
+  --text-on-warning:   #000000;                 /* 6.59:1 on warning-500 */
+  --text-on-info:      #FFFFFF;                 /* 5.17:1 on info-500 */
+  --text-on-help:      #FFFFFF;                 /* 5.70:1 on help-500 */
+  --text-inverse:      #FFFFFF;
+
+  /* §2.4  INTERACTIVE — PRIMARY (Neutral ramp, not theme-accent)
+     CHANGED: --interactive-secondary-border 1.87 → 4.85:1. An outline button's
+     border is the only thing identifying it as a control, so SC 1.4.11
+     applies to it directly. */
+  --interactive-primary-bg:        var(--ramp-neutral-800); /* 14.4:1 w/ white */
+  --interactive-primary-bg-hover:  var(--ramp-neutral-900);
+  --interactive-primary-bg-active: var(--ramp-neutral-950);
+  --interactive-primary-text:      #FFFFFF;
+  --interactive-primary-border:    transparent;
+
+  --interactive-secondary-bg:       transparent;
+  --interactive-secondary-bg-hover: var(--ramp-neutral-50);
+  --interactive-secondary-border:   var(--ramp-neutral-500); /* 4.85:1 */
+  --interactive-secondary-text:     var(--text-primary);
+
+  --interactive-ghost-bg-hover: var(--ramp-neutral-50);
+  --interactive-ghost-text:     var(--text-secondary);
+
+  --interactive-disabled-bg:     var(--ramp-neutral-100);
+  --interactive-disabled-text:   var(--ramp-neutral-400);
+  --interactive-disabled-border: var(--ramp-neutral-200);
+
+  /* §2.5  INPUT STATES
+     CHANGED: --input-border 1.87 → 4.85:1. --input-bg is 1.01:1 against the
+     page it sits on, so the border is the sole identifier of the control.
+     CHANGED: --input-border-focus now tracks --border-focus rather than the
+     theme accent, so focus looks the same in every theme. */
+  --input-bg:           #FFFFFF;
+  --input-bg-focus:     #FFFFFF;
+  --input-border:       var(--ramp-neutral-500); /* 4.85:1 */
+  --input-border-hover: var(--ramp-neutral-600);
+  --input-border-focus: var(--border-focus);
+  --input-border-error: var(--ramp-danger-500);
+  --input-text:         var(--text-primary);
+  --input-placeholder:  var(--text-placeholder);
+
+  /* §2.6–§2.10  FEEDBACK */
+  --feedback-danger-surface:  var(--ramp-danger-25);
+  --feedback-danger-border:   var(--ramp-danger-400);
+  --feedback-danger-text:     var(--ramp-danger-700);  /* 7.5:1 — AAA */
+  --feedback-danger-icon:     var(--ramp-danger-500);
+  --feedback-danger-solid:    var(--ramp-danger-500);
+  --feedback-danger-on-solid: var(--text-on-danger);
+
+  --feedback-warning-surface:  var(--ramp-warning-25);
+  --feedback-warning-border:   var(--ramp-warning-500);
+  --feedback-warning-text:     var(--ramp-warning-700); /* 7.2:1 — AAA */
+  --feedback-warning-icon:     var(--ramp-warning-500);
+  --feedback-warning-solid:    var(--ramp-warning-500);
+  --feedback-warning-on-solid: var(--text-on-warning);
+
+  --feedback-success-surface:  var(--ramp-success-25);
+  --feedback-success-border:   var(--ramp-success-400);
+  --feedback-success-text:     var(--ramp-success-700); /* 7.8:1 — AAA */
+  --feedback-success-icon:     var(--ramp-success-500);
+  --feedback-success-solid:    var(--ramp-success-500);
+  --feedback-success-on-solid: var(--text-on-success);  /* 6.08:1 */
+
+  --feedback-info-surface:  var(--ramp-info-25);
+  --feedback-info-border:   var(--ramp-info-400);
+  --feedback-info-text:     var(--ramp-info-700);       /* 8.1:1 — AAA */
+  --feedback-info-icon:     var(--ramp-info-500);
+  --feedback-info-solid:    var(--ramp-info-500);
+  --feedback-info-on-solid: var(--text-on-info);
+
+  --feedback-help-surface:  var(--ramp-help-25);
+  --feedback-help-border:   var(--ramp-help-400);
+  --feedback-help-text:     var(--ramp-help-700);       /* 7.4:1 — AAA */
+  --feedback-help-icon:     var(--ramp-help-500);
+  --feedback-help-solid:    var(--ramp-help-500);
+  --feedback-help-on-solid: var(--text-on-help);
+
+  /* §2.11  NAVIGATION */
+  --nav-bg:             var(--ramp-neutral-800);
+  --nav-border:         var(--ramp-neutral-700);
+  --nav-text:           var(--ramp-neutral-100);
+  --nav-text-active:    var(--theme-accent-500);
+  --nav-item-bg-hover:  rgba(255, 255, 255, 0.07);
+  --nav-item-bg-active: rgba(255, 194, 14, 0.12); /* overridden per theme */
+  --nav-item-indicator: var(--theme-accent-500);
+
+  /* §2.12  DATA VISUALIZATION
+     CHANGED: viz-2 2.22 → 3.61, viz-3 2.82 → 4.36, viz-7 2.69 → 4.57 against
+     white. A series colour is a graphical object required to understand the
+     chart, so SC 1.4.11's 3:1 applies.
+     STILL OPEN: the palette collapses under deuteranopia — viz-4/viz-6 at
+     dE 5.4, viz-2/viz-6 at 5.8, viz-2/viz-4 at 6.6. Until that is resolved,
+     never encode a chart by hue alone: pair every series with a direct label,
+     a marker shape, or a dash pattern. A CVD-safe candidate palette is in the
+     style guide. Canvas cannot resolve CSS vars — use the hex directly. */
+  --viz-1:            #2A78D6; /* blue       · 4.42:1 on white */
+  --viz-2:            #B87A00; /* golden     · 3.61:1 — was #E8A000 */
+  --viz-3:            #0F8A5F; /* aqua-green · 4.36:1 — was #1BAF7A */
+  --viz-4:            #E34948; /* red        · 3.95:1 */
+  --viz-5:            #7C3AED; /* violet     · 5.70:1 */
+  --viz-6:            #EB6834; /* orange     · 3.20:1 */
+  --viz-7:            #C14D77; /* pink       · 4.57:1 — was #E87BA4 */
+  --viz-8:            #008300; /* green      · 4.95:1 */
+  --viz-positive:     var(--ramp-success-500);
+  --viz-negative:     var(--ramp-danger-500);
+  --viz-neutral-line: var(--ramp-neutral-400);
+  --viz-grid-line:    var(--ramp-neutral-200);
+  --viz-axis-text:    var(--text-tertiary);
+  --viz-tooltip-bg:   var(--ramp-neutral-900);
+  --viz-tooltip-text: var(--ramp-neutral-25);
+
+  /* §2.13  CONTRACT PHASE SEMANTIC ALIASES — set by [data-phase] in §5 */
+  --phase-surface:  var(--ramp-phase1-surface);
+  --phase-border:   var(--ramp-phase1-border);
+  --phase-solid:    var(--ramp-phase1-solid);
+  --phase-text:     var(--ramp-phase1-text);
+  --phase-deep:     var(--ramp-phase1-deep);
+  --phase-on-solid: #FFFFFF;
+
+  /* §2.14  ELEVATION */
+  --h2p-shadow-none: none;
+  --h2p-shadow-xs:   0 1px 2px rgba(28, 27, 30, 0.05);
+  --h2p-shadow-sm:   0 1px 3px rgba(28, 27, 30, 0.10), 0 1px 2px rgba(28, 27, 30, 0.06);
+  --h2p-shadow-md:   0 4px 6px rgba(28, 27, 30, 0.07), 0 2px 4px rgba(28, 27, 30, 0.06);
+  --h2p-shadow-lg:   0 10px 15px rgba(28, 27, 30, 0.10), 0 4px 6px rgba(28, 27, 30, 0.05);
+  --h2p-shadow-xl:   0 20px 25px rgba(28, 27, 30, 0.10), 0 8px 10px rgba(28, 27, 30, 0.04);
+
+  --shadow-none: var(--h2p-shadow-none); --shadow-xs: var(--h2p-shadow-xs);
+  --shadow-sm:   var(--h2p-shadow-sm);   --shadow-md: var(--h2p-shadow-md);
+  --shadow-lg:   var(--h2p-shadow-lg);   --shadow-xl: var(--h2p-shadow-xl);
+
+  --elevation-card:     var(--h2p-shadow-sm);
+  --elevation-input:    var(--h2p-shadow-xs);
+  --elevation-dropdown: var(--h2p-shadow-lg);
+  --elevation-modal:    var(--h2p-shadow-xl);
+  --elevation-drawer:   var(--h2p-shadow-xl); /* new */
+  --elevation-sheet:    var(--h2p-shadow-xl); /* new */
+  --elevation-toast:    var(--h2p-shadow-lg);
+  --elevation-tooltip:  var(--h2p-shadow-md);
+
+  /* §2.18  SEMANTIC TYPE ROLES
+     Component code references these, never the raw scale. Family switches from
+     display to body at H3 — condensed/light geometry is reserved for sizes
+     large enough that narrowing does not cost legibility.
+
+     ACCESSIBILITY POLICY: every role using --h2p-weight-light must hold 4.5:1
+     regardless of size. Do not rely on WCAG's large-text 3:1 exception for
+     these roles — thin strokes lose effective contrast faster than the ratio
+     suggests, and this audience skews older with an outdoor-glare use case. */
+  --type-display-family: var(--h2p-font-display); --type-display-weight: var(--h2p-weight-light);
+  --type-display-size: var(--h2p-text-4xl-fluid); --type-display-leading: 1.15;
+  --type-display-tracking: -0.005em;
+
+  --type-h1-family: var(--h2p-font-display); --type-h1-weight: var(--h2p-weight-light);
+  --type-h1-size: var(--h2p-text-3xl-fluid);  --type-h1-leading: 1.2;
+  --type-h1-tracking: normal;
+
+  --type-h2-family: var(--h2p-font-display); --type-h2-weight: var(--h2p-weight-light);
+  --type-h2-size: var(--h2p-text-2xl);        --type-h2-leading: 1.25;
+  --type-h2-tracking: normal;
+
+  /* ── family switch: Inter takes over from here down ── */
+  --type-h3-family: var(--h2p-font-body); --type-h3-weight: var(--h2p-weight-semibold);
+  --type-h3-size: var(--h2p-text-xl);     --type-h3-leading: 1.3; --type-h3-tracking: normal;
+
+  --type-h4-family: var(--h2p-font-body); --type-h4-weight: var(--h2p-weight-semibold);
+  --type-h4-size: var(--h2p-text-lg);     --type-h4-leading: 1.35; --type-h4-tracking: normal;
+
+  --type-h5-family: var(--h2p-font-body); --type-h5-weight: var(--h2p-weight-semibold);
+  --type-h5-size: var(--h2p-text-base);   --type-h5-leading: 1.4; --type-h5-tracking: normal;
+
+  --type-overline-family: var(--h2p-font-body); --type-overline-weight: var(--h2p-weight-semibold);
+  --type-overline-size: var(--h2p-text-sm);     --type-overline-leading: 1.3;
+  --type-overline-tracking: 0.04em;             --type-overline-transform: uppercase;
+
+  --type-body-lg-family: var(--h2p-font-body); --type-body-lg-weight: var(--h2p-weight-normal);
+  --type-body-lg-size: var(--h2p-text-lg);     --type-body-lg-leading: 1.6; --type-body-lg-tracking: normal;
+
+  --type-body-family: var(--h2p-font-body); --type-body-weight: var(--h2p-weight-normal);
+  --type-body-size: var(--h2p-text-base);   --type-body-leading: 1.6; --type-body-tracking: normal;
+
+  --type-body-sm-family: var(--h2p-font-body); --type-body-sm-weight: var(--h2p-weight-normal);
+  --type-body-sm-size: var(--h2p-text-md);     --type-body-sm-leading: 1.5; --type-body-sm-tracking: normal;
+
+  --type-caption-family: var(--h2p-font-body); --type-caption-weight: var(--h2p-weight-normal);
+  --type-caption-size: var(--h2p-text-sm);     --type-caption-leading: 1.45; --type-caption-tracking: normal;
+
+  --type-legal-family: var(--h2p-font-body); --type-legal-weight: var(--h2p-weight-normal);
+  --type-legal-size: var(--h2p-text-xs);     --type-legal-leading: 1.4; --type-legal-tracking: normal;
+
+  --type-mono-family: var(--h2p-font-mono); --type-mono-weight: var(--h2p-weight-normal);
+  --type-mono-size: var(--h2p-text-md);     --type-mono-leading: 1.5; --type-mono-tracking: normal;
+
+  --type-mono-sm-family: var(--h2p-font-mono); --type-mono-sm-weight: var(--h2p-weight-normal);
+  --type-mono-sm-size: var(--h2p-text-sm);     --type-mono-sm-leading: 1.45; --type-mono-sm-tracking: normal;
+
+  /* Label — a single control or scannable target (<label>, button text, active
+     menu or tab item). Distinct from Overline, which labels a GROUP. */
+  --type-label-family: var(--h2p-font-body); --type-label-weight: var(--h2p-weight-semibold);
+  --type-label-size: var(--h2p-text-md);     --type-label-leading: 1.4; --type-label-tracking: normal;
+
+  /* Metric — large standalone numerics. Body family at bold, not display light:
+     a KPI number needs crisp numerals, especially in glare. Pair with
+     tabular-nums so values do not shift width as they update. */
+  --type-metric-family: var(--h2p-font-body); --type-metric-weight: var(--h2p-weight-bold);
+  --type-metric-size: var(--h2p-text-3xl);    --type-metric-leading: 1.15; --type-metric-tracking: -0.01em;
+
+  /* Modal title — deliberately not H1 or H2. A dialog is transient and
+     self-contained and should not borrow the page's heading voice. Display
+     family at weight 400 rather than 300: the extra stroke buys back what
+     condensed geometry costs. Size is a one-off 26px, between H2 and H3, so a
+     modal title is never visually confused with either. Held to 4.5:1 even
+     though 26px/400 would qualify for the large-text exception — modals are
+     often action-critical. */
+  --type-modal-title-family: var(--h2p-font-display); --type-modal-title-weight: var(--h2p-weight-normal);
+  --type-modal-title-size: 1.625rem;                  --type-modal-title-leading: 1.25;
+  --type-modal-title-tracking: normal;
+
+  /* Overlay title — NEW. Drawers and sheets are persistent-feeling surfaces
+     rather than transient interruptions, so they take H3's voice at the body
+     family instead of the modal's display voice. See the overlay section of
+     the style guide for why the two are deliberately different. */
+  --type-overlay-title-family: var(--h2p-font-body); --type-overlay-title-weight: var(--h2p-weight-semibold);
+  --type-overlay-title-size: var(--h2p-text-xl);     --type-overlay-title-leading: 1.3;
+  --type-overlay-title-tracking: normal;
+
+  /* §2.19  COMPONENT-SCOPED TYPE ALIASES
+     Not new roles — each aliases straight through to one of the roles above.
+     They exist so component code can reference the component's own name. */
+  --type-empty-state-heading-family: var(--type-h5-family); --type-empty-state-heading-weight: var(--type-h5-weight);
+  --type-empty-state-heading-size: var(--type-h5-size);     --type-empty-state-heading-leading: var(--type-h5-leading);
+  --type-empty-state-heading-tracking: var(--type-h5-tracking);
+
+  --type-empty-state-body-family: var(--type-body-sm-family); --type-empty-state-body-weight: var(--type-body-sm-weight);
+  --type-empty-state-body-size: var(--type-body-sm-size);     --type-empty-state-body-leading: var(--type-body-sm-leading);
+  --type-empty-state-body-tracking: var(--type-body-sm-tracking);
+
+  --type-toast-heading-family: var(--type-label-family); --type-toast-heading-weight: var(--type-label-weight);
+  --type-toast-heading-size: var(--type-label-size);     --type-toast-heading-leading: var(--type-label-leading);
+  --type-toast-heading-tracking: var(--type-label-tracking);
+
+  --type-toast-body-family: var(--type-body-sm-family); --type-toast-body-weight: var(--type-body-sm-weight);
+  --type-toast-body-size: var(--type-body-sm-size);     --type-toast-body-leading: var(--type-body-sm-leading);
+  --type-toast-body-tracking: var(--type-body-sm-tracking);
+
+  --type-pagination-label-family: var(--type-caption-family); --type-pagination-label-weight: var(--type-caption-weight);
+  --type-pagination-label-size: var(--type-caption-size);     --type-pagination-label-leading: var(--type-caption-leading);
+  --type-pagination-label-tracking: var(--type-caption-tracking);
+
+  /* Disabled input text — same size as an active input on purpose, so
+     disabling a field never reflows layout. Only the colour changes. */
+  --type-input-disabled-family: var(--type-body-family); --type-input-disabled-weight: var(--type-body-weight);
+  --type-input-disabled-size: var(--type-body-size);     --type-input-disabled-leading: var(--type-body-leading);
+  --type-input-disabled-tracking: var(--type-body-tracking);
+
+  /* Currency emphasis — Body small at weight 600, always with tabular-nums.
+     Deliberately not Metric, which is for a single standalone KPI value. */
+  --type-currency-emphasis-family: var(--type-body-sm-family); --type-currency-emphasis-weight: var(--h2p-weight-semibold);
+  --type-currency-emphasis-size: var(--type-body-sm-size);     --type-currency-emphasis-leading: var(--type-body-sm-leading);
+  --type-currency-emphasis-tracking: var(--type-body-sm-tracking);
+
+  /* Tooltip — Caption's size at weight 500. Micro's 12px was ruled out: a
+     tooltip on an icon-only button is the visible half of that button's
+     meaning. Never a substitute for aria-label. */
+  --type-tooltip-family: var(--type-caption-family); --type-tooltip-weight: var(--h2p-weight-medium);
+  --type-tooltip-size: var(--type-caption-size);     --type-tooltip-leading: var(--type-caption-leading);
+  --type-tooltip-tracking: var(--type-caption-tracking);
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §2.20  FOCUS INDICATOR — NEW
+     --border-focus stays Brand Yellow per the locked decision. On the light
+     page canvas that is 1.58:1, which fails SC 1.4.11 on its own; in dark mode
+     the same token is 12.37:1. Rather than fork the token per mode, the ring is
+     drawn as three bands — contrast / yellow / contrast — so the indicator
+     survives either canvas. Both bands measure 19.50:1 against their page.
+
+       :focus-visible {
+         outline: 3px solid var(--border-focus);
+         outline-offset: var(--focus-ring-offset);
+         box-shadow: 0 0 0 2px var(--focus-ring-contrast),
+                     0 0 0 6px var(--focus-ring-contrast);
+       }
+     ───────────────────────────────────────────────────────────────────────── */
+  --focus-ring-width:    3px;
+  --focus-ring-offset:   2px;
+  --focus-ring-contrast: var(--ramp-neutral-950);
+
+  /* ─────────────────────────────────────────────────────────────────────────
+     §2.21  OVERLAY SYSTEM — NEW
+     One set of tokens for every surface that sits above the page, so a modal,
+     a drawer and a sheet are the same system rather than three improvisations.
+     Widths are capped in ch as well as px: at an 18px base, a 460px panel is
+     roughly 52 characters, which is inside the comfortable measure.
+     ───────────────────────────────────────────────────────────────────────── */
+  --scrim:               var(--surface-overlay);
+  --scrim-drawer:        rgba(28, 27, 30, 0.45); /* lighter — the page behind
+                                                    stays legible, which is what
+                                                    tells you the panel is a
+                                                    layer and not a new screen */
+  --overlay-modal-width-sm: 420px;
+  --overlay-modal-width-md: 560px;
+  --overlay-modal-width-lg: 760px;
+  --overlay-drawer-width:   460px;
+  --overlay-drawer-width-lg: 560px;
+  --overlay-sheet-max-height: 88dvh;
+  --overlay-sheet-peek:       56px;  /* page visible above a mobile sheet */
+  --overlay-grabber-width:    36px;
+  --overlay-grabber-height:   4px;
+  --overlay-inset-mobile:     var(--space-4);
+
+  /* §2.22  MOTION
+     Durations are deliberately short. Overlay motion carries meaning here —
+     direction tells the user what kind of surface arrived — so it has to be
+     perceptible without being slow. */
+  --duration-instant: 0ms;   --duration-fast:   100ms;
+  --duration-base:    200ms; --duration-slow:   300ms;
+  --duration-slower:  500ms;
+
+  --duration-modal-in:  var(--duration-base);
+  --duration-modal-out: var(--duration-fast);
+  --duration-drawer-in: var(--duration-slow);
+  --duration-drawer-out: var(--duration-base);
+  --duration-sheet-in:  var(--duration-slow);
+  --duration-sheet-out: var(--duration-base);
+
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in:      cubic-bezier(0.4, 0, 1, 1);
+  --ease-out:     cubic-bezier(0, 0, 0.2, 1);
+  --ease-spring:  cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-overlay-in:  var(--ease-out);
+  --ease-overlay-out: var(--ease-in);
+
+  --overlay-modal-offset:  8px;   /* modal rises this far — a lift, not a slide */
+  --overlay-drawer-offset: 100%;  /* drawer travels its full width */
+
+  @media (prefers-reduced-motion: reduce) {
+    --duration-fast: 0ms;   --duration-base: 0ms;   --duration-slow: 0ms;
+    --duration-slower: 0ms;
+    --duration-modal-in: 0ms;  --duration-modal-out: 0ms;
+    --duration-drawer-in: 0ms; --duration-drawer-out: 0ms;
+    --duration-sheet-in: 0ms;  --duration-sheet-out: 0ms;
+    --overlay-modal-offset: 0px;
+  }
+
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   §3  DARK MODE
+   v1 wrote these two activators as one selector list containing an @media
+   rule, which is invalid, so the whole block was discarded and dark mode never
+   applied. They are now two valid rules.
+
+   KEEP §3A AND §3B IN SYNC. If the product sets data-mode on <html> at boot
+   from the saved user preference, §3B can be deleted outright — it exists only
+   so the OS preference is honoured before that attribute is written.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+/* ── §3A  Explicit, app-controlled ───────────────────────────────────────── */
+:root[data-mode="dark"] {
+  --surface-page:    var(--ramp-neutral-950);
+  --surface-raised:  var(--ramp-neutral-900);
+  --surface-sunken:  var(--ramp-neutral-950);
+  --surface-subtle:  var(--ramp-neutral-800);
+  --surface-overlay: rgba(12, 12, 14, 0.75);
+
+  --border-subtle:  var(--ramp-neutral-700);
+  --border-default: var(--ramp-neutral-600);
+  --border-strong:  var(--ramp-neutral-500); /* 3.70:1 on raised */
+
+  --text-primary:     var(--ramp-neutral-25);  /* 19.50:1 — AAA */
+  --text-secondary:   var(--ramp-neutral-200); /* 14.15:1 — AAA */
+  --text-tertiary:    var(--ramp-neutral-400); /* 7.07:1 — AAA */
+  --text-disabled:    var(--ramp-neutral-600);
+  --text-placeholder: var(--ramp-neutral-400); /* CHANGED — was 3.70:1 */
+  --text-link:        var(--ramp-info-300);    /* 7.06:1 */
+  --text-link-visited: var(--ramp-help-300);
+  --text-inverse:     var(--ramp-neutral-950);
+
+  /* On-solid colours flip with the fills. v1 moved every solid to the 400
+     stops but left these white: danger 3.95, success 2.28, info 3.68,
+     help 4.23. All now clear 4.5:1 against their own fill. */
+  --text-on-primary: var(--ramp-neutral-950);
+  --text-on-accent:  var(--ramp-neutral-950);
+  --text-on-danger:  var(--ramp-neutral-950); /* 5.07:1 on danger-400 */
+  --text-on-warning: var(--ramp-neutral-950); /* 9.32:1 on warning-400 */
+  --text-on-success: var(--ramp-neutral-950); /* 8.79:1 on success-400 */
+  --text-on-info:    var(--ramp-neutral-950); /* 5.45:1 on info-400 */
+  --text-on-help:    var(--ramp-neutral-950); /* 4.73:1 on help-400 */
+
+  --interactive-primary-bg:        var(--ramp-neutral-100); /* 15.9:1 */
+  --interactive-primary-bg-hover:  var(--ramp-neutral-25);
+  --interactive-primary-bg-active: #FFFFFF;
+  --interactive-primary-text:      var(--ramp-neutral-950);
+  --interactive-secondary-bg-hover: var(--ramp-neutral-800);
+  --interactive-secondary-border:   var(--ramp-neutral-500); /* CHANGED — 3.70:1 */
+  --interactive-secondary-text:     var(--text-primary);
+  --interactive-ghost-bg-hover:     var(--ramp-neutral-800);
+  --interactive-disabled-bg:        var(--ramp-neutral-800);
+  --interactive-disabled-text:      var(--ramp-neutral-600);
+  --interactive-disabled-border:    var(--ramp-neutral-700);
+
+  --input-bg:           var(--ramp-neutral-900);
+  --input-bg-focus:     var(--ramp-neutral-800);
+  --input-border:       var(--ramp-neutral-500); /* CHANGED — 3.70:1 */
+  --input-border-hover: var(--ramp-neutral-400);
+  --input-text:         var(--text-primary);
+  --input-placeholder:  var(--text-placeholder);
+
+  --feedback-danger-surface: var(--ramp-danger-950);
+  --feedback-danger-border:  var(--ramp-danger-600);
+  --feedback-danger-text:    var(--ramp-danger-200); /* 6.2:1 */
+  --feedback-danger-icon:    var(--ramp-danger-400);
+  --feedback-danger-solid:   var(--ramp-danger-400);
+
+  --feedback-warning-surface: var(--ramp-warning-950);
+  --feedback-warning-border:  var(--ramp-warning-600);
+  --feedback-warning-text:    var(--ramp-warning-200); /* 7.1:1 */
+  --feedback-warning-icon:    var(--ramp-warning-400);
+  --feedback-warning-solid:   var(--ramp-warning-400);
+
+  --feedback-success-surface: var(--ramp-success-950);
+  --feedback-success-border:  var(--ramp-success-600);
+  --feedback-success-text:    var(--ramp-success-200); /* 8.4:1 */
+  --feedback-success-icon:    var(--ramp-success-400);
+  --feedback-success-solid:   var(--ramp-success-400);
+
+  --feedback-info-surface: var(--ramp-info-950);
+  --feedback-info-border:  var(--ramp-info-600);
+  --feedback-info-text:    var(--ramp-info-200); /* 8.9:1 */
+  --feedback-info-icon:    var(--ramp-info-400);
+  --feedback-info-solid:   var(--ramp-info-400);
+
+  --feedback-help-surface: var(--ramp-help-950);
+  --feedback-help-border:  var(--ramp-help-600);
+  --feedback-help-text:    var(--ramp-help-200); /* 9.1:1 */
+  --feedback-help-icon:    var(--ramp-help-400);
+  --feedback-help-solid:   var(--ramp-help-400);
+
+  --nav-bg:            var(--ramp-neutral-950);
+  --nav-border:        var(--ramp-neutral-800);
+  --nav-text:          var(--ramp-neutral-300);
+  --nav-item-bg-hover: rgba(255, 255, 255, 0.05);
+
+  --h2p-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --h2p-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.40), 0 1px 2px rgba(0, 0, 0, 0.30);
+  --h2p-shadow-md: 0 4px 6px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.25);
+  --h2p-shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.40), 0 4px 6px rgba(0, 0, 0, 0.25);
+  --h2p-shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.45), 0 8px 10px rgba(0, 0, 0, 0.20);
+
+  --viz-1: #3987E5; --viz-2: #C98500; --viz-3: #199E70; --viz-4: #E66767;
+  --viz-5: #9085E9; --viz-6: #D95926; --viz-7: #D55181; --viz-8: #008300;
+  --viz-grid-line:  var(--ramp-neutral-700);
+  --viz-tooltip-bg: var(--ramp-neutral-800);
+
+  --focus-ring-contrast: var(--ramp-neutral-25);
+  --scrim-drawer: rgba(0, 0, 0, 0.55);
+}
+
+/* ── §3B  OS preference, only until the app writes data-mode ─────────────── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    --surface-page:    var(--ramp-neutral-950);
+    --surface-raised:  var(--ramp-neutral-900);
+    --surface-sunken:  var(--ramp-neutral-950);
+    --surface-subtle:  var(--ramp-neutral-800);
+    --surface-overlay: rgba(12, 12, 14, 0.75);
+
+    --border-subtle:  var(--ramp-neutral-700);
+    --border-default: var(--ramp-neutral-600);
+    --border-strong:  var(--ramp-neutral-500);
+
+    --text-primary:     var(--ramp-neutral-25);
+    --text-secondary:   var(--ramp-neutral-200);
+    --text-tertiary:    var(--ramp-neutral-400);
+    --text-disabled:    var(--ramp-neutral-600);
+    --text-placeholder: var(--ramp-neutral-400);
+    --text-link:        var(--ramp-info-300);
+    --text-link-visited: var(--ramp-help-300);
+    --text-inverse:     var(--ramp-neutral-950);
+
+    --text-on-primary: var(--ramp-neutral-950);
+    --text-on-accent:  var(--ramp-neutral-950);
+    --text-on-danger:  var(--ramp-neutral-950);
+    --text-on-warning: var(--ramp-neutral-950);
+    --text-on-success: var(--ramp-neutral-950);
+    --text-on-info:    var(--ramp-neutral-950);
+    --text-on-help:    var(--ramp-neutral-950);
+
+    --interactive-primary-bg:        var(--ramp-neutral-100);
+    --interactive-primary-bg-hover:  var(--ramp-neutral-25);
+    --interactive-primary-bg-active: #FFFFFF;
+    --interactive-primary-text:      var(--ramp-neutral-950);
+    --interactive-secondary-bg-hover: var(--ramp-neutral-800);
+    --interactive-secondary-border:   var(--ramp-neutral-500);
+    --interactive-secondary-text:     var(--text-primary);
+    --interactive-ghost-bg-hover:     var(--ramp-neutral-800);
+    --interactive-disabled-bg:        var(--ramp-neutral-800);
+    --interactive-disabled-text:      var(--ramp-neutral-600);
+    --interactive-disabled-border:    var(--ramp-neutral-700);
+
+    --input-bg:           var(--ramp-neutral-900);
+    --input-bg-focus:     var(--ramp-neutral-800);
+    --input-border:       var(--ramp-neutral-500);
+    --input-border-hover: var(--ramp-neutral-400);
+    --input-text:         var(--text-primary);
+    --input-placeholder:  var(--text-placeholder);
+
+    --feedback-danger-surface: var(--ramp-danger-950);
+    --feedback-danger-border:  var(--ramp-danger-600);
+    --feedback-danger-text:    var(--ramp-danger-200);
+    --feedback-danger-icon:    var(--ramp-danger-400);
+    --feedback-danger-solid:   var(--ramp-danger-400);
+
+    --feedback-warning-surface: var(--ramp-warning-950);
+    --feedback-warning-border:  var(--ramp-warning-600);
+    --feedback-warning-text:    var(--ramp-warning-200);
+    --feedback-warning-icon:    var(--ramp-warning-400);
+    --feedback-warning-solid:   var(--ramp-warning-400);
+
+    --feedback-success-surface: var(--ramp-success-950);
+    --feedback-success-border:  var(--ramp-success-600);
+    --feedback-success-text:    var(--ramp-success-200);
+    --feedback-success-icon:    var(--ramp-success-400);
+    --feedback-success-solid:   var(--ramp-success-400);
+
+    --feedback-info-surface: var(--ramp-info-950);
+    --feedback-info-border:  var(--ramp-info-600);
+    --feedback-info-text:    var(--ramp-info-200);
+    --feedback-info-icon:    var(--ramp-info-400);
+    --feedback-info-solid:   var(--ramp-info-400);
+
+    --feedback-help-surface: var(--ramp-help-950);
+    --feedback-help-border:  var(--ramp-help-600);
+    --feedback-help-text:    var(--ramp-help-200);
+    --feedback-help-icon:    var(--ramp-help-400);
+    --feedback-help-solid:   var(--ramp-help-400);
+
+    --nav-bg:            var(--ramp-neutral-950);
+    --nav-border:        var(--ramp-neutral-800);
+    --nav-text:          var(--ramp-neutral-300);
+    --nav-item-bg-hover: rgba(255, 255, 255, 0.05);
+
+    --h2p-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+    --h2p-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.40), 0 1px 2px rgba(0, 0, 0, 0.30);
+    --h2p-shadow-md: 0 4px 6px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.25);
+    --h2p-shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.40), 0 4px 6px rgba(0, 0, 0, 0.25);
+    --h2p-shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.45), 0 8px 10px rgba(0, 0, 0, 0.20);
+
+    --viz-1: #3987E5; --viz-2: #C98500; --viz-3: #199E70; --viz-4: #E66767;
+    --viz-5: #9085E9; --viz-6: #D95926; --viz-7: #D55181; --viz-8: #008300;
+    --viz-grid-line:  var(--ramp-neutral-700);
+    --viz-tooltip-bg: var(--ramp-neutral-800);
+
+    --focus-ring-contrast: var(--ramp-neutral-25);
+    --scrim-drawer: rgba(0, 0, 0, 0.55);
+  }
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   §4  DASHBOARD THEME LAYER
+   theme-accent drives nav highlights, active-tab indicators and secondary
+   accents. It does NOT drive the primary CTA fill — see the header.
+
+   GOVERNING PRINCIPLE: a theme accent must not sit too close to any utility
+   colour. Where a real hue collision cannot be avoided, give that theme's
+   primary/active buttons, alerts and badges an alternate colour rather than
+   accepting the collision.
+
+   Per-theme identity treatment is still parked pending the Section 11 review.
+   §4D is new: v1 had no dark-mode theme values at all, so --theme-accent-800
+   and --theme-highlight-text rendered at 2.00–2.78:1 on a dark card.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+/* ── §4.1  CLIENT (default) · Brand Yellow H≈85° ─────────────────────────── */
+:root,
+[data-theme="client"] {
+  --theme-accent-25:  var(--ramp-yellow-25);
+  --theme-accent-50:  var(--ramp-yellow-50);
+  --theme-accent-100: var(--ramp-yellow-100);
+  --theme-accent-200: var(--ramp-yellow-200);
+  --theme-accent-300: var(--ramp-yellow-300);
+  --theme-accent-400: var(--ramp-yellow-400);
+  --theme-accent-500: var(--ramp-yellow-500);
+  --theme-accent-600: var(--ramp-yellow-600);
+  --theme-accent-700: var(--ramp-yellow-700);
+  --theme-accent-800: var(--ramp-yellow-800); /* text-on-light role */
+  --theme-accent-on:  #000000;
+
+  --text-link:         var(--ramp-info-600);  /* not yellow — too low as text */
+  --text-link-visited: var(--ramp-help-700);
+
+  --nav-text-active:    var(--ramp-yellow-400); /* 9.33:1 on nav */
+  --nav-item-bg-active: rgba(255, 194, 14, 0.12);
+  --nav-item-indicator: var(--ramp-yellow-500);
+
+  /* Declared here too, not only on Filer and Admin. In v1 these resolved to
+     nothing under the default theme and only appeared to work because main.css
+     carried an inline fallback — a token that exists in two themes out of
+     three is a trap waiting for whoever writes the next component. */
+  --theme-highlight:         var(--ramp-yellow-500);
+  --theme-highlight-text:    var(--ramp-yellow-800);
+  --theme-highlight-surface: var(--ramp-yellow-25);
+
+  --primary-25:  var(--ramp-yellow-25);  --primary-50:  var(--ramp-yellow-50);
+  --primary-100: var(--ramp-yellow-100); --primary-200: var(--ramp-yellow-200);
+  --primary-300: var(--ramp-yellow-300); --primary-400: var(--ramp-yellow-400);
+  --primary-500: var(--ramp-yellow-500); --primary-600: var(--ramp-yellow-600);
+  --primary-700: var(--ramp-yellow-700); --primary-800: var(--ramp-yellow-800);
+  --primary-900: var(--ramp-yellow-900); --primary-950: var(--ramp-yellow-950);
+
+  --neutral-25:  var(--ramp-neutral-25);  --neutral-50:  var(--ramp-neutral-50);
+  --neutral-100: var(--ramp-neutral-100); --neutral-200: var(--ramp-neutral-200);
+  --neutral-300: var(--ramp-neutral-300); --neutral-400: var(--ramp-neutral-400);
+  --neutral-500: var(--ramp-neutral-500); --neutral-600: var(--ramp-neutral-600);
+  --neutral-700: var(--ramp-neutral-700); --neutral-800: var(--ramp-neutral-800);
+  --neutral-900: var(--ramp-neutral-900); --neutral-950: var(--ramp-neutral-950);
+}
+
+/* ── §4.2  FILER · Sky H≈200° ────────────────────────────────────────────── */
+[data-theme="filer"] {
+  --theme-accent-25:  var(--ramp-sky-25);
+  --theme-accent-50:  var(--ramp-sky-50);
+  --theme-accent-100: var(--ramp-sky-100);
+  --theme-accent-200: var(--ramp-sky-200);
+  --theme-accent-300: var(--ramp-sky-300);
+  --theme-accent-400: var(--ramp-sky-400);
+  --theme-accent-500: var(--ramp-sky-400); /* step 400 = best light contrast */
+  --theme-accent-600: var(--ramp-sky-500);
+  --theme-accent-700: var(--ramp-sky-600);
+  --theme-accent-800: var(--ramp-sky-700);
+  --theme-accent-on:  #FFFFFF;
+
+  --text-link:         var(--ramp-sky-600); /* 5.78:1 on white */
+  --text-link-visited: var(--ramp-sky-800);
+
+  --nav-text-active:    var(--ramp-sky-300); /* 6.72:1 on nav */
+  --nav-item-bg-active: rgba(14, 165, 233, 0.12);
+  --nav-item-indicator: var(--ramp-sky-400);
+
+  /* Brand Yellow as a non-interactive KPI highlight */
+  --theme-highlight:         var(--ramp-yellow-500);
+  --theme-highlight-text:    var(--ramp-yellow-800);
+  --theme-highlight-surface: var(--ramp-yellow-25);
+
+  --primary-25:  var(--ramp-sky-25);  --primary-50:  var(--ramp-sky-50);
+  --primary-100: var(--ramp-sky-100); --primary-200: var(--ramp-sky-200);
+  --primary-300: var(--ramp-sky-300); --primary-400: var(--ramp-sky-400);
+  --primary-500: var(--ramp-sky-500); --primary-600: var(--ramp-sky-600);
+  --primary-700: var(--ramp-sky-700); --primary-800: var(--ramp-sky-800);
+  --primary-900: var(--ramp-sky-900); --primary-950: var(--ramp-sky-950);
+
+  --neutral-25:  var(--ramp-neutral-25);  --neutral-50:  var(--ramp-neutral-50);
+  --neutral-100: var(--ramp-neutral-100); --neutral-200: var(--ramp-neutral-200);
+  --neutral-300: var(--ramp-neutral-300); --neutral-400: var(--ramp-neutral-400);
+  --neutral-500: var(--ramp-neutral-500); --neutral-600: var(--ramp-neutral-600);
+  --neutral-700: var(--ramp-neutral-700); --neutral-800: var(--ramp-neutral-800);
+  --neutral-900: var(--ramp-neutral-900); --neutral-950: var(--ramp-neutral-950);
+}
+
+/* ── §4.3  ADMIN · Violet H≈280° ─────────────────────────────────────────── */
+[data-theme="admin"] {
+  --theme-accent-25:  var(--ramp-violet-25);
+  --theme-accent-50:  var(--ramp-violet-50);
+  --theme-accent-100: var(--ramp-violet-100);
+  --theme-accent-200: var(--ramp-violet-200);
+  --theme-accent-300: var(--ramp-violet-300);
+  --theme-accent-400: var(--ramp-violet-400);
+  --theme-accent-500: var(--ramp-violet-400);
+  --theme-accent-600: var(--ramp-violet-500);
+  --theme-accent-700: var(--ramp-violet-600);
+  --theme-accent-800: var(--ramp-violet-700);
+  --theme-accent-on:  #FFFFFF;
+
+  --text-link:         var(--ramp-violet-500);
+  --text-link-visited: var(--ramp-violet-700);
+
+  --nav-bg:             var(--ramp-neutral-950); /* deeper chrome for authority */
+  --nav-border:         var(--ramp-neutral-900);
+  --nav-text-active:    var(--ramp-violet-300);  /* 5.29:1 on nav */
+  --nav-item-bg-active: rgba(139, 92, 246, 0.12);
+  --nav-item-indicator: var(--ramp-violet-400);  /* 3.40:1 — non-text, passes */
+
+  --theme-highlight:         var(--ramp-yellow-500);
+  --theme-highlight-text:    var(--ramp-yellow-800);
+  --theme-highlight-surface: var(--ramp-yellow-25);
+
+  --primary-25:  var(--ramp-violet-25);  --primary-50:  var(--ramp-violet-50);
+  --primary-100: var(--ramp-violet-100); --primary-200: var(--ramp-violet-200);
+  --primary-300: var(--ramp-violet-300); --primary-400: var(--ramp-violet-400);
+  --primary-500: var(--ramp-violet-500); --primary-600: var(--ramp-violet-600);
+  --primary-700: var(--ramp-violet-700); --primary-800: var(--ramp-violet-800);
+  --primary-900: var(--ramp-violet-900); --primary-950: var(--ramp-violet-950);
+
+  --neutral-25:  var(--ramp-neutral-25);  --neutral-50:  var(--ramp-neutral-50);
+  --neutral-100: var(--ramp-neutral-100); --neutral-200: var(--ramp-neutral-200);
+  --neutral-300: var(--ramp-neutral-300); --neutral-400: var(--ramp-neutral-400);
+  --neutral-500: var(--ramp-neutral-500); --neutral-600: var(--ramp-neutral-600);
+  --neutral-700: var(--ramp-neutral-700); --neutral-800: var(--ramp-neutral-800);
+  --neutral-900: var(--ramp-neutral-900); --neutral-950: var(--ramp-neutral-950);
+}
+
+/* ── §4D  THEME × DARK MODE — NEW ────────────────────────────────────────────
+   Only the tokens whose light values break on a dark surface. Selectors are
+   written at a specificity that beats §3, which is a plain attribute on :root.
+   --------------------------------------------------------------------------- */
+:root[data-mode="dark"] [data-theme="client"],
+:root[data-mode="dark"][data-theme="client"],
+:root[data-mode="dark"] {
+  --theme-accent-800: var(--ramp-yellow-300); /* 11.3:1 on raised — was 2.78 */
+  --theme-highlight-text: var(--ramp-yellow-300);
+  --theme-highlight-surface: var(--ramp-yellow-950);
+  /* §4.1 re-declares --text-link ON the themed element, which beats the value
+     §3A sets on :root no matter how specific §3A is — a declaration on the
+     element itself always wins over an inherited one. Without this, a Client
+     dashboard in dark mode served info-600 links at 2.68:1. */
+  --text-link:         var(--ramp-info-300); /* 7.06:1 on raised */
+  --text-link-visited: var(--ramp-help-300);
+}
+:root[data-mode="dark"] [data-theme="filer"],
+:root[data-mode="dark"][data-theme="filer"] {
+  --theme-accent-800: var(--ramp-sky-200);  /* 10.8:1 on raised — was 2.37 */
+  --text-link:        var(--ramp-sky-300);  /* keeps the Filer identity in dark */
+  --theme-highlight-text: var(--ramp-yellow-300);
+  --theme-highlight-surface: var(--ramp-yellow-950);
+}
+:root[data-mode="dark"] [data-theme="admin"],
+:root[data-mode="dark"][data-theme="admin"] {
+  --theme-accent-800: var(--ramp-violet-200); /* 9.4:1 on raised — was 2.00 */
+  --text-link:        var(--ramp-violet-300);
+  --theme-highlight-text: var(--ramp-yellow-300);
+  --theme-highlight-surface: var(--ramp-yellow-950);
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   §5  CONTRACT PHASE CONTEXT — applied via [data-phase="1"…"5"]
+   PROVISIONAL. Section 10 owns the phase scheme; §5B exists because the
+   absence of dark values was a straight bug, not a parked decision.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+/* ── §5A  Light ──────────────────────────────────────────────────────────── */
+[data-phase="1"] { --phase-surface: var(--ramp-phase1-surface); --phase-border: var(--ramp-phase1-border);
+                   --phase-solid: var(--ramp-phase1-solid); --phase-text: var(--ramp-phase1-text);
+                   --phase-deep: var(--ramp-phase1-deep); --phase-on-solid: var(--ramp-neutral-950); --phase-label: "Initiation"; }
+                   /* on-solid was #FFFFFF at 3.68:1 on the phase-1 fill — fixed to 5.45:1 */
+[data-phase="2"] { --phase-surface: var(--ramp-phase2-surface); --phase-border: var(--ramp-phase2-border);
+                   --phase-solid: var(--ramp-phase2-solid); --phase-text: var(--ramp-phase2-text);
+                   --phase-deep: var(--ramp-phase2-deep); --phase-on-solid: var(--ramp-neutral-950); --phase-label: "Negotiation"; }
+[data-phase="3"] { --phase-surface: var(--ramp-phase3-surface); --phase-border: var(--ramp-phase3-border);
+                   --phase-solid: var(--ramp-phase3-solid); --phase-text: var(--ramp-phase3-text);
+                   --phase-deep: var(--ramp-phase3-deep); --phase-on-solid: var(--ramp-neutral-950); --phase-label: "Execution"; }
+[data-phase="4"] { --phase-surface: var(--ramp-phase4-surface); --phase-border: var(--ramp-phase4-border);
+                   --phase-solid: var(--ramp-phase4-solid); --phase-text: var(--ramp-phase4-text);
+                   --phase-deep: var(--ramp-phase4-deep); --phase-on-solid: var(--ramp-neutral-950); --phase-label: "Review"; }
+                   /* on-solid was #FFFFFF at 3.96:1 on the phase-4 fill */
+[data-phase="5"] { --phase-surface: var(--ramp-phase5-surface); --phase-border: var(--ramp-phase5-border);
+                   --phase-solid: var(--ramp-phase5-solid); --phase-text: var(--ramp-phase5-text);
+                   --phase-deep: var(--ramp-phase5-deep); --phase-on-solid: var(--ramp-neutral-950); --phase-label: "Closed"; }
+
+/* ── §5B  Dark — NEW ─────────────────────────────────────────────────────── */
+:root[data-mode="dark"] [data-phase="1"] { --phase-surface: var(--ramp-phase1-surface-dark); --phase-border: var(--ramp-phase1-border-dark); --phase-text: var(--ramp-phase1-text-dark); }
+:root[data-mode="dark"] [data-phase="2"] { --phase-surface: var(--ramp-phase2-surface-dark); --phase-border: var(--ramp-phase2-border-dark); --phase-text: var(--ramp-phase2-text-dark); }
+:root[data-mode="dark"] [data-phase="3"] { --phase-surface: var(--ramp-phase3-surface-dark); --phase-border: var(--ramp-phase3-border-dark); --phase-text: var(--ramp-phase3-text-dark); }
+:root[data-mode="dark"] [data-phase="4"] { --phase-surface: var(--ramp-phase4-surface-dark); --phase-border: var(--ramp-phase4-border-dark); --phase-text: var(--ramp-phase4-text-dark); }
+:root[data-mode="dark"] [data-phase="5"] { --phase-surface: var(--ramp-phase5-surface-dark); --phase-border: var(--ramp-phase5-border-dark); --phase-text: var(--ramp-phase5-text-dark); }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) [data-phase="1"] { --phase-surface: var(--ramp-phase1-surface-dark); --phase-border: var(--ramp-phase1-border-dark); --phase-text: var(--ramp-phase1-text-dark); }
+  :root:not([data-mode]) [data-phase="2"] { --phase-surface: var(--ramp-phase2-surface-dark); --phase-border: var(--ramp-phase2-border-dark); --phase-text: var(--ramp-phase2-text-dark); }
+  :root:not([data-mode]) [data-phase="3"] { --phase-surface: var(--ramp-phase3-surface-dark); --phase-border: var(--ramp-phase3-border-dark); --phase-text: var(--ramp-phase3-text-dark); }
+  :root:not([data-mode]) [data-phase="4"] { --phase-surface: var(--ramp-phase4-surface-dark); --phase-border: var(--ramp-phase4-border-dark); --phase-text: var(--ramp-phase4-text-dark); }
+  :root:not([data-mode]) [data-phase="5"] { --phase-surface: var(--ramp-phase5-surface-dark); --phase-border: var(--ramp-phase5-border-dark); --phase-text: var(--ramp-phase5-text-dark); }
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   §6  SHADCN / RADIX BRIDGE
+   Maps H2 Prime semantics onto the variable names shadcn components expect.
+   No changes needed inside shadcn component source.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --background:         var(--surface-page);
+  --foreground:         var(--text-primary);
+  --card:               var(--surface-raised);
+  --card-foreground:    var(--text-primary);
+  --popover:            var(--surface-raised);
+  --popover-foreground: var(--text-primary);
+  --primary:            var(--theme-accent-500);
+  --primary-foreground: var(--theme-accent-on);
+  --secondary:            var(--surface-sunken);
+  --secondary-foreground: var(--text-secondary);
+  --muted:            var(--surface-subtle);
+  --muted-foreground: var(--text-tertiary);
+  --accent:            var(--theme-accent-100);
+  --accent-foreground: var(--theme-accent-800);
+  --destructive:            var(--ramp-danger-500);
+  --destructive-foreground: var(--text-on-danger);
+  --border: var(--border-default);
+  --input:  var(--input-border);
+  --ring:   var(--border-focus);
+  --radius: var(--h2p-radius-md);
+}

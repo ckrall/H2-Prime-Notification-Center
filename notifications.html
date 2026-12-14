@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark" data-theme="client">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notifications | H2 Prime</title>
+<meta name="description" content="The full /notifications page: complete history, search, filters, bulk actions and 30-day recovery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;600&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono&amp;display=swap">
+<link rel="stylesheet" href="assets/tokens/tokens.css">
+<link rel="stylesheet" href="assets/tokens/components.css">
+<link rel="stylesheet" href="assets/h2p-proto.css">
+<script src="assets/h2p-proto.js" defer></script>
+</head>
+<body class="app">
+<a class="skip-link" href="#main">Skip to main content</a>
+<aside class="app-sidebar" id="app-sidebar" aria-label="Sidebar">
+  <a class="app-sidebar__brand" href="index.html"><img src="assets/h2prime-logo.svg" alt="H2 Prime prototype home" width="150" height="32"></a>
+  <nav class="side-nav" aria-label="Main">
+    <ul>
+      <li><a class="side-nav__link" href="https://staging.h-2prime.com/en/contract-dashboard"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-dashboard"/></svg>Contract Dashboard</a></li>
+      <li><a class="side-nav__link" href="https://staging.h-2prime.com/en/contracts"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-list"/></svg>Contract List</a></li>
+      <li class="side-nav__group">
+        <button type="button" class="side-nav__toggle" data-nav-toggle aria-expanded="false" aria-controls="nav-contract"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-contract"/></svg>Contract Details<svg class="icon chev" aria-hidden="true" focusable="false"><use href="#i-chev"/></svg></button>
+        <ul class="side-nav__sub" id="nav-contract" hidden>
+          <li><a href="contract-detail.html">Details Overview</a></li>
+          <li><a href="https://staging.h-2prime.com/en/contracts/70697/domestic-recruitment">Domestic Recruitment</a></li>
+          <li><a href="https://staging.h-2prime.com/en/contracts/70697/foreign-recruitment">Foreign Recruitment</a></li>
+          <li><a href="https://staging.h-2prime.com/en/contracts/70697/fifty-percent-recruitment">50% Recruitment Form</a></li>
+          <li><a href="https://staging.h-2prime.com/en/contracts/70697/document-uploads">Document Uploads</a></li>
+          <li><a href="https://staging.h-2prime.com/en/contracts/70697/form-results">Contract Form Results</a></li>
+          <li><a href="https://staging.h-2prime.com/en/contracts/70697/audit-documentation-downloads">Audit Downloads</a></li>
+        </ul>
+      </li>
+      <li><a class="side-nav__link" href="https://staging.h-2prime.com/en/contracts/new"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-file-plus"/></svg>Create New Contract</a></li>
+      <li><a class="side-nav__link" href="https://staging.h-2prime.com/en/h2-organizer"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-globe"/></svg>H2 Organizer</a></li>
+      <li class="side-nav__group">
+        <button type="button" class="side-nav__toggle" data-nav-toggle aria-expanded="false" aria-controls="nav-company"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-company"/></svg>Company Profile<svg class="icon chev" aria-hidden="true" focusable="false"><use href="#i-chev"/></svg></button>
+        <ul class="side-nav__sub" id="nav-company" hidden>
+          <li><a href="https://staging.h-2prime.com/en/company-profile">Company Information</a></li>
+          <li><a href="https://staging.h-2prime.com/en/company-profile/locations">Manage Locations</a></li>
+          <li><a href="https://staging.h-2prime.com/en/company-profile/members">Team Members</a></li>
+        </ul>
+      </li>
+      <li class="side-nav__group">
+        <button type="button" class="side-nav__toggle" data-nav-toggle aria-expanded="false" aria-controls="nav-reports"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-report"/></svg>Reports<svg class="icon chev" aria-hidden="true" focusable="false"><use href="#i-chev"/></svg></button>
+        <ul class="side-nav__sub" id="nav-reports" hidden>
+          <li><a href="https://staging.h-2prime.com/en/reports/contract">Contract Reports</a></li>
+          <li><a href="https://staging.h-2prime.com/en/reports/billing">Billing Reports</a></li>
+        </ul>
+      </li>
+    </ul>
+    <ul>
+      <li><a class="side-nav__link" href="notifications.html" aria-current="page"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>Notifications</a></li>
+      <li class="side-nav__group">
+        <button type="button" class="side-nav__toggle" data-nav-toggle aria-expanded="false" aria-controls="nav-account"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-settings"/></svg>Account Settings<svg class="icon chev" aria-hidden="true" focusable="false"><use href="#i-chev"/></svg></button>
+        <ul class="side-nav__sub" id="nav-account" hidden>
+          <li><a href="https://staging.h-2prime.com/en/account/profile">My Profile</a></li>
+          <li><a href="https://staging.h-2prime.com/en/account/password">Change Password</a></li>
+        </ul>
+      </li>
+    </ul>
+  </nav>
+  <footer class="app-sidebar__footer">
+    <button type="button" class="btn btn--accent btn--sm"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-feedback"/></svg>Feedback</button>
+    <a class="btn btn--ghost btn--sm" href="https://staging.h-2prime.com/en/login"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-logout"/></svg>Logout</a>
+  </footer>
+</aside>
+<header class="app-header">
+  <button type="button" class="icon-btn app-header__menu" data-sidebar-toggle aria-expanded="false" aria-controls="app-sidebar" aria-label="Open navigation"><svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
+  <section class="app-header__company" aria-label="Company">
+    <p class="app-header__name">Youngblood Farms LLC</p>
+    <p class="app-header__fein">FEIN: 871900098</p>
+  </section>
+  <ul class="app-header__tools">
+    <li>
+      <button type="button" class="nc-bell" data-nc-bell aria-haspopup="dialog" aria-expanded="false" aria-controls="nc-drawer" aria-label="Notifications">
+        <svg class="icon icon--lg" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>
+        <span class="nc-bell__badge" aria-hidden="true" hidden></span>
+      </button>
+    </li>
+    <li class="user-chip"><span class="avatar" aria-hidden="true">CK</span><span class="user-chip__name">Corey Krall</span></li>
+  </ul>
+</header>
+<main id="main" class="app-main" tabindex="-1" data-np>
+  <header class="page-head">
+    <h1>Notifications</h1>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="https://staging.h-2prime.com/en/contracts">Home</a></li>
+        <li><a href="notifications.html" aria-current="page">Notifications</a></li>
+      </ol>
+    </nav>
+  </header>
+
+  <section class="stack" aria-label="Notification history">
+    <p class="np-summary" data-np-summary tabindex="-1"></p>
+
+    <form class="np-tools" role="search" data-np-filters aria-label="Search and filter notifications">
+      <fieldset class="np-filters">
+        <legend class="sr-only">Search and filter notifications</legend>
+        <p class="field field--search">
+          <label for="np-q">Search</label>
+          <input id="np-q" class="input" type="search" data-np-key="q" placeholder="Title, contract or keyword" autocomplete="off">
+        </p>
+        <p class="field">
+          <label for="np-entity">Type</label>
+          <select id="np-entity" class="select" data-np-key="entity">
+            <option value="all">All types</option><option value="contract">Contract</option><option value="document">Document</option><option value="company">Company</option><option value="invoice">Invoice</option>
+          </select>
+        </p>
+        <p class="field">
+          <label for="np-priority">Priority</label>
+          <select id="np-priority" class="select" data-np-key="priority">
+            <option value="all">All priorities</option><option value="1">Action required</option><option value="2">Attention</option><option value="3">Informational</option>
+          </select>
+        </p>
+        <p class="field">
+          <label for="np-status">Status</label>
+          <select id="np-status" class="select" data-np-key="status">
+            <option value="all">All</option><option value="unread">Unread</option><option value="read">Read</option><option value="snoozed">Reminder set</option><option value="deleted">Deleted (last 30 days)</option>
+          </select>
+        </p>
+        <p class="field">
+          <label for="np-range">Received</label>
+          <select id="np-range" class="select" data-np-key="range">
+            <option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+          </select>
+        </p>
+      </fieldset>
+    </form>
+
+    <section class="bulkbar" data-np-bulk aria-label="Actions for selected notifications">
+      <p class="bulkbar__count" data-np-count></p>
+      <button type="button" class="btn btn--secondary btn--sm" data-bulk="read"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-mail-open"/></svg>Mark as read</button>
+      <button type="button" class="btn btn--secondary btn--sm" data-bulk="unread"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-mail-unread"/></svg>Mark as unread</button>
+      <button type="button" class="btn btn--secondary btn--sm" data-bulk="delete"><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>Delete</button>
+      <button type="button" class="btn btn--secondary btn--sm" data-bulk="restore" hidden><svg class="icon " aria-hidden="true" focusable="false"><use href="#i-restore"/></svg>Restore</button>
+    </section>
+
+    <section class="table-wrap" tabindex="0" aria-labelledby="np-caption">
+      <table class="table">
+        <caption id="np-caption">Your notifications, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="col-check"><label class="check"><input type="checkbox" data-np-all><span class="sr-only">Select all on this page</span></label></th>
+            <th scope="col">Notification</th>
+            <th scope="col">Contract</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Received</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <nav class="pager" aria-label="Pages of notifications" data-np-pager></nav>
+  </section>
+</main>
+
+<dialog class="confirm" id="np-confirm" aria-labelledby="np-confirm-h">
+  <form method="dialog">
+    <h2 id="np-confirm-h" data-confirm-title>Delete notifications?</h2>
+    <p>They are removed for you only. For 30 days you can restore them from Status: Deleted.</p>
+    <footer>
+      <button type="button" class="btn btn--secondary" data-confirm-cancel>Cancel</button>
+      <button type="submit" class="btn btn--danger" value="delete">Delete</button>
+    </footer>
+  </form>
+</dialog>
+</body>
+</html>
